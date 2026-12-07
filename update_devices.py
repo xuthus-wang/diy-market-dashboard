@@ -1,88 +1,96 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Apply 4-dimensional (price/sales/growth/consumable) verified updates to devices.json.
-Date: 2026-11-30 (W49 周一例行核实).
-情报采集日: 2026-11-30 联网核实 (预算 20/20 次). 无伪造: 仅写入有来源的信号, 冲突口径只标注不改数.
+Date: 2026-12-07 (W50 周一例行核实).
+情报采集日: 2026-12-07 联网核实 (预算 20/20 次). 无伪造: 仅写入有来源的信号, 冲突口径只标注不改数.
 要点:
-  - 评论增量: popover 端点 12 台追踪 ASIN, 10 台命中(cameo5 连续两周失败后本周首次命中, 14 日窗口折周),
-    maker4/kobra-s1-combo 各两次均被机器人墙('Continue shopping'), 如实记 fetch_failed.
-    窗口 11-23→11-30 = 7 日, 无需折算(cameo5 除外).
-  - 价格: 1 台变更(bambu-a1 Combo $399→$359, -10.0%, 黑五促销). 官店促销横幅窗口 10-27~12-1,
-    黑五(11-27)已过但促销仍active; h2d/h2s/h2c/x2d/p2s 商品页复核全部与基线一致, 无回弹.
-    W48 的「11-27 后仍维持则定新常态价」暂缓执行 —— 官店促销窗口明示至 12-1, 定性推迟到 W50(促销结束后).
-  - 新收录: bambu-p3c(平价版 Tool Changer, 官店商品页已开售 $1,149, 销量 pending/E).
+  - 价格: 0 台变更. W49 预告「促销 12-1 结束后 W50 复核回弹」——本周核实发现促销并未结束:
+    泰国授权经销商 End Year Sale 明示延续至 12-25 (Bambu H2C/H2D/H2S 全系 -11~12%);
+    官店商品页价格 JS 动态加载 WebFetch 不可读, zh 官方 compare/series 两页价互相打架
+    (H2D $1,549 vs $1,729 / H2S $1,099 / H2C $2,199), 与基线不同口径无法确认回弹.
+    按「无证据不改数 + 冲突只标注」纪律, 全部维持基线价, 回弹复核再推迟到促销真正结束后.
+    a1 Combo W49 记 $359(-10%), 本周促销延续维持 $359, price_change_pct 归零(本周无新变动).
+  - 评论增量: popover 端点(ref=dpx_acr_pop_ + language=en_US)12 台追踪 ASIN 本周全部命中——
+    maker4/kobra-s1-combo 连续两周失败后本周首次命中, core-one 首次直抓被墙后加 ref 参数重试成功.
+    窗口多为 11-30→12-07 = 7 日无需折算; maker4/kobra-s1 基线停在 11-23(上周失败), 14 日窗口折周.
+  - 新收录: 无. 本周检索到的 Markforged FX10(工业金属 FFF)/Co Print Quadro(Kickstarter 预售未发货)/
+    Bambu S1(3D 扫描仪非打印机)均不符合 DIY 在售收录标准; Prusa CORE One+ INDX 为已收录 core-one 的变体、
+    仅见新加坡站 SGD 价口径不同, 不重复收录. P3C(上周收录)本周补发布日期线索至 verified_note.
 """
 import json
 
 SRC = "weekly_data/devices.json"
-TODAY = "2026-11-30"
-INTEL = "2026-11-30"
+TODAY = "2026-12-07"
+INTEL = "2026-12-07"
 
 d = json.load(open(SRC, encoding="utf-8"))
 by_id = {x["id"]: x for x in d}
 
 # ---- 1) 价格变更（>5% 规则; 官方商店优先; 同配置同 list 才比）----
-price_changes = {
-    "bambu-a1": (359, -10.0,
-        "官店 11-30 复核: A1 Combo $359 (Typical $399, $40 OFF) — 与基线 $399 同配置(Combo)同 list(Typical=$399), "
-        "现价 -10.0% 达 >5% 阈值, 按黑五促销记变更(官店促销窗口 10-27~12-1); "
-        "W45-W48 仅复核过单机 From 价($259/$299), Combo 口径为本周首采, 无法判定上周是否已降价 → 以本周现价为准; "
-        "促销 12-1 结束, W50 复核回弹(若回 $399 记 +11.1%)"),
-}
+# 本周 0 台: W49 预告的促销回弹前提不成立(促销延续至 12-25), 官店价不可读/口径打架, 维持基线.
+price_changes = {}
 
 # ---- 2) 口径冲突（不同配置/渠道价与基线冲突, 按纪律不改数只标注）----
 conflict_notes = {
-    "bambu-p1s": "官店 11-30 复核: 首页 'P1S AMS 2 Pro Combo' $509 / Typical $579($70 OFF), 与基线 $499(Combo)差 +2% <5% → "
-                 "按纪律不改数; 注意基线 $499 与官店现行 Combo 口径长期差 $10, 维持冲突标注待口径对齐",
+    "bambu-p1s": "官店价本周不可读(商品页 JS 动态加载), 沿用 W49 冲突标注: 首页 'P1S Combo' $509 / Typical $579 "
+                 "vs 基线 $499(Combo)差 +2% <5% → 按纪律不改数; 基线 $499 与官店现行 Combo 口径长期差 $10, 维持冲突标注待口径对齐",
 }
 
-# ---- 3) 评论增量（同 ASIN 同口径; 窗口 11-23→11-30 = 7 日, 无需折算）----
-# 数据源: amazon.com/gp/customer-reviews/widgets/average-customer-review/popover/?asin=<ASIN>&language=en_US
-#         返回的 "N global ratings" 为该 ASIN 全站评分数, 与历史基线同口径.
+# ---- 3) 评论增量（同 ASIN 同口径; 多数窗口 11-30→12-07 = 7 日, 无需折算）----
+# 数据源: amazon.com/gp/customer-reviews/widgets/average-customer-review/popover/ref=dpx_acr_pop_
+#         ?contextId=dpx&asin=<ASIN>&language=en_US  返回的 "N global ratings" = 该 ASIN 全站评分数, 与历史基线同口径.
+# 注: 直接不带 ref 的端点本周部分触发 'Continue shopping' 机器人墙, 加 ref=dpx_acr_pop_ + contextId=dpx 后全数命中.
 review_updates = {
-    "bambu-p1s": {"review_count": 1104, "review_count_date": "2026-11-30", "review_delta_week": 45,
+    "bambu-p1s": {"review_count": 1157, "review_count_date": "2026-12-07", "review_delta_week": 53,
         "growth_basis": "review_delta",
-        "review_note": "11-30 抓取 1,104 评分 4.2星(ASIN B0CHDS1DMC 全站评分数); 上期基线 1,059(11-23), 7 日窗口 +45, 无需折算; "
-                       "黑五主档期(11-27)当周动能创新高(+40→+44→+45 连续三周走高), 与促销窗口(至 12-1)吻合"},
-    "bambu-a1": {"review_count": 779, "review_count_date": "2026-11-30", "review_delta_week": 18,
+        "review_note": "12-07 抓取 1,157 评分 4.2星(ASIN B0CHDS1DMC 全站评分数); 上期基线 1,104(11-30), 7 日窗口 +53, 无需折算; "
+                       "连续五周走高(+40→+44→+45→+53), 再创新高; 黑五后促销延续(至 12-25)动能未衰"},
+    "bambu-a1": {"review_count": 794, "review_count_date": "2026-12-07", "review_delta_week": 15,
         "growth_basis": "review_delta",
-        "review_note": "11-30 抓取 779 评分 4.6星(ASIN B0D17TMWFB); 上期 761(11-23), 7 日窗口 +18; 较上周 +11 明显加速, "
-                       "与本周官店 Combo 降价 $399→$359 时间窗口吻合"},
-    "bambu-a1mini-combo": {"review_count": 420, "review_count_date": "2026-11-30", "review_delta_week": 4,
+        "review_note": "12-07 抓取 794 评分 4.5星(ASIN B0D17TMWFB); 上期 779(11-30), 7 日窗口 +15; "
+                       "较上周 +18 略回落但仍处高位, Combo 促销价 $359 延续(至 12-25)拉动仍在"},
+    "cricut-explore5": {"review_count": 91, "review_count_date": "2026-12-07", "review_delta_week": 9,
         "growth_basis": "review_delta",
-        "review_note": "11-30 抓取 420 评分 4.1星(ASIN B0CRYZWJLG); 上期 416(11-23), 7 日窗口 +4; 较上周 +7 回落"},
-    "cricut-explore5": {"review_count": 82, "review_count_date": "2026-11-30", "review_delta_week": 4,
+        "review_note": "12-07 抓取 91 评分 4.6星(ASIN B0GS9S3HDQ); 上期 82(11-30), 7 日窗口 +9; "
+                       "较上周 +4 明显加速(+3→+4→+9), 连续四周回升"},
+    "cricut-maker4": {"review_count": 719, "review_count_date": "2026-12-07", "review_delta_week": 7.5,
         "growth_basis": "review_delta",
-        "review_note": "11-30 抓取 82 评分 4.6星(ASIN B0GS9S3HDQ); 上期 78(11-23), 7 日窗口 +4; 与上周 +4 持平, 连续三周回升(+3→+4→+4)"},
-    "cricut-joyxtra": {"review_count": 1587, "review_count_date": "2026-11-30", "review_delta_week": 2,
+        "review_note": "12-07 抓取 719 评分 4.5星(ASIN B0DTQBZ3J3); 基线 704 停在 11-23(上周抓取失败), "
+                       "本窗口 14 日 → +15 折周 +7.5; 连续两周失败后本周首次命中, 基线口径未变(同 ASIN 全站评分数)"},
+    "bambu-a1mini-combo": {"review_count": 423, "review_count_date": "2026-12-07", "review_delta_week": 3,
         "growth_basis": "review_delta",
-        "review_note": "11-30 抓取 1,587 评分 4.5星(ASIN B0CF6L9SMJ); 上期 1,585(11-23), 7 日窗口 +2; 较上周 +1 略升"},
-    "creality-k2plus": {"review_count": 2145, "review_count_date": "2026-11-30", "review_delta_week": 0,
+        "review_note": "12-07 抓取 423 评分 4.2星(ASIN B0CRYZWJLG); 上期 420(11-30), 7 日窗口 +3; 与上周 +4 基本持平"},
+    "silhouette-cameo5": {"review_count": 770, "review_count_date": "2026-12-07", "review_delta_week": 2,
         "growth_basis": "review_delta",
-        "review_note": "11-30 抓取 2,145 评分 4.2星(ASIN B0DQTQQBZ9); 与上期 2,145(11-23)持平, 7 日窗口 0 增量 —— 如实记 0; "
-                       "黑五档期仍零增量, 与 p1s(+45)形成鲜明反差"},
-    "bambu-p2s": {"review_count": 37, "review_count_date": "2026-11-30", "review_delta_week": 2,
+        "review_note": "12-07 抓取 770 评分 4.4星(ASIN B0CHY4NWPX); 上期 768(11-30), 7 日窗口 +2; "
+                       "同 ASIN 同口径(全站评分数), 连续两周命中"},
+    "bambu-p2s": {"review_count": 39, "review_count_date": "2026-12-07", "review_delta_week": 2,
         "growth_basis": "review_delta",
-        "review_note": "11-30 抓取 37 评分 4.5星(ASIN B0FT7ZLSSC 单机口径); 上期 35(11-23), 7 日窗口 +2; 连续三周 +2, 基数小"},
-    "prusa-mk4": {"review_count": 26, "review_count_date": "2026-11-30", "review_delta_week": 0,
+        "review_note": "12-07 抓取 39 评分 4.4星(ASIN B0FT7ZLSSC 单机口径); 上期 37(11-30), 7 日窗口 +2; 连续四周 +2, 基数小"},
+    "anycubic-kobra-s1-combo": {"review_count": 277, "review_count_date": "2026-12-07", "review_delta_week": 1.5,
         "growth_basis": "review_delta",
-        "review_note": "11-30 抓取 26 评分 4.8星(ASIN B0CKSX4M9F); 与上期 26(11-23)持平, 7 日窗口 0 增量 —— 如实记 0; 连续四周零增长"},
-    "prusa-core-one": {"review_count": 40, "review_count_date": "2026-11-30", "review_delta_week": 0,
+        "review_note": "12-07 抓取 277 评分 3.7星(ASIN B0DBDT2ZZJ); 基线 274 停在 11-23(上周抓取失败), "
+                       "本窗口 14 日 → +3 折周 +1.5; 连续两周失败后本周首次命中, 同 ASIN 全站评分数口径未变"},
+    "cricut-joyxtra": {"review_count": 1588, "review_count_date": "2026-12-07", "review_delta_week": 1,
         "growth_basis": "review_delta",
-        "review_note": "11-30 抓取 40 评分 4.7星(ASIN B0FKNGJPK2, Kit 口径); 与上期 40(11-23)持平, 7 日窗口 0 增量 —— 如实记 0; 连续四周零增长"},
-    "silhouette-cameo5": {"review_count": 768, "review_count_date": "2026-11-30", "review_delta_week": 3.0,
+        "review_note": "12-07 抓取 1,588 评分 4.5星(ASIN B0CF6L9SMJ); 上期 1,587(11-30), 7 日窗口 +1; "
+                       "连续三周个位低增量(+1→+2→+1)"},
+    "creality-k2plus": {"review_count": 2145, "review_count_date": "2026-12-07", "review_delta_week": 0,
         "growth_basis": "review_delta",
-        "review_note": "11-30 抓取 768 评分 4.4星(ASIN B0CHY4NWPX); 基线 762 系 11-16(W47), 上周(11-23)抓取失败, "
-                       "本窗口 14 日 → +6 折周 +3.0; 连续两周失败后首次命中, 基线口径未变(同 ASIN 全站评分数)"},
+        "review_note": "12-07 抓取 2,145 评分 4.2星(ASIN B0DQTQQBZ9); 与上期 2,145(11-30)持平, 7 日窗口 0 增量 —— 如实记 0; "
+                       "黑五及延续促销期均零增量, 与 p1s(+53)反差进一步扩大"},
+    "prusa-mk4": {"review_count": 26, "review_count_date": "2026-12-07", "review_delta_week": 0,
+        "growth_basis": "review_delta",
+        "review_note": "12-07 抓取 26 评分 4.8星(ASIN B0CKSX4M9F); 与上期 26(11-30)持平, 7 日窗口 0 增量 —— 如实记 0; "
+                       "连续五周零增长, 建议关注 Amazon 渠道是否休眠"},
+    "prusa-core-one": {"review_count": 40, "review_count_date": "2026-12-07", "review_delta_week": 0,
+        "growth_basis": "review_delta",
+        "review_note": "12-07 抓取 40 评分 4.7星(ASIN B0FKNGJPK2, Kit 口径); 首次直抓被墙, 加 ref 参数重试成功; "
+                       "与上期 40(11-30)持平, 7 日窗口 0 增量 —— 如实记 0; 连续五周零增长"},
 }
 
-# 抓取失败: 如实留空(不写 0, 不伪增), 保留上期基线, 下周重试
-review_failures = {
-    "cricut-maker4": "评论抓取失败(11-30 两次均返回 'Continue shopping' 机器人墙, language=en_US 重试仍被拦); "
-                     "按纪律留空不写 0, 保留上期基线 704(11-23), 下周重试",
-    "anycubic-kobra-s1-combo": "评论抓取失败(11-30 两次均返回 'Continue shopping' 机器人墙); "
-                     "按纪律留空不写 0, 保留上期基线 274(11-23), 下周重试",
-}
+# 抓取失败: 如实留空(不写 0, 不伪增), 保留上期基线, 下周重试 —— 本周 12 台全命中, 无失败机型.
+review_failures = {}
 
 # ---- 4) 补链接（营收 Top20 缺链机型已于 W45 全部处置完毕, 本周无需新增）----
 tracking_adds = {}
@@ -90,68 +98,28 @@ tracking_notes = {}
 tracking_misses = {}
 
 # ---- 5) 本周新收录（销量一律 pending 不编造）----
-new_models = [
-    {
-        "id": "bambu-p3c",
-        "brand": "Bambu Lab",
-        "model": "P3C",
-        "category": "3D打印机",
-        "price_usd": 1149,
-        "price_change_pct": 0,
-        "monthly_sales": 0,
-        "weekly_growth_pct": 0,
-        "description": "Bambu 平价版 Tool Changer 多色打印机，2026-W49 首次进入追踪（官店商品页已开售）。"
-                       "最多 7 材料独立料路打印(最小冲刷换料)，6 秒换头(工具常驻装载预热)，256×256×260mm 全尺寸成型腔，"
-                       "全封闭机内料仓与供料系统，可选 75°C 耗材烘干(PA/PC/CF 料)，可选多工艺换头(打印/切割/绘图/压印)，"
-                       "TPU 软料流量提升至 3 倍。官店 $1,149 可直接购买。",
-        "key_features": [
-            "最多 7 材料独立料路(Tool Changer)",
-            "6 秒换头",
-            "256×256×260mm 成型",
-            "全封闭机内料仓供料",
-            "可选 75°C 耗材烘干",
-            "可选打印/切割/绘图/压印多工艺换头",
-            "TPU 软料 3 倍流量",
-        ],
-        "is_new": True,
-        "social_metrics": {},
-        "sales_channels": [
-            "Bambu 官方商店",
-            "Amazon(未上架)",
-        ],
-        "consumables": [
-            "PLA/PETG 丝料",
-            "工程材料(PA/PC/CF)",
-            "TPU 软料",
-        ],
-        "consumable_monthly_sales_est": "$0(待积累)",
-        "first_tracked_week": "2026-W49",
-        "sales_maturity": "new_launch",
-        "sales_data_status": "pending",
-        "monthly_sales_legacy": 0,
-        "sales_confidence": "estimated",
-        "sales_grade": "E",
-        "growth_basis": "legacy_heat_proxy",
-        "verified_note": "[2026-11-30] 首次收录(11-30 联网核实): 官店商品页挂 'New' 徽标且可直接购买($1,149) → 判定已开售, 符合收录资格; "
-                         "精确发布日期未核实(预算 20/20 用尽, 未做新闻检索), 以官店开售状态为准; "
-                         "官店首页同时显示 'P3C From $1,149' 与 'P3C Combo $1,149' 两入口, 变体价差未明示, 按 $1,149 记; "
-                         "定位: 把 H3C($2,499) 的 Tool Changer 下放到 $1,149 档, 直接对标 H2D($1,749 Typical)/X2D Combo($789) 上方空档; "
-                         "月销量无锚点, pending/E 待积累",
-    },
-]
+# 本周检索无符合 DIY 在售收录标准的新机型; P3C 已于 W49 收录, 不重复.
+new_models = []
 
 # ---- 6) 市场动态备注（不改任何设备数值）----
 market_notes = {
-    "bambu-h2d": "官店 11-30 复核: 商品页 $1,599 / Typical $1,749 = 基线, 黑五(11-27)后促销价延续、无回弹; "
-                 "官店促销横幅窗口 10-27~12-1 仍 active, 「新常态价」定性推迟到 W50(促销结束后复核, 若回 $1,749 记 +9.4%)",
-    "bambu-h2s": "官店 11-30 复核: 商品页 $1,249 / Typical $1,399 = 基线, 促销延续; W50 复核回弹(若回 $1,399 记 +12.0%)",
-    "bambu-h2c": "官店 11-30 复核: 商品页 $1,899 / Typical $2,199 = 基线, 促销延续; W50 复核回弹(若回 $2,199 记 +15.8%)",
-    "bambu-x2d": "官店 11-30 复核: 首页 From $589 / Typical $649 = 基线, 促销延续(Combo $789/Typ $899 为已知 Combo 官价); "
-                 "W50 复核回弹(若回 $649 记 +10.1%)",
-    "bambu-p2s": "官店 11-30 复核: 首页 From $449 / Typical $549 = 基线, 促销延续(Combo $649/Typ $749 为已知 Combo 官价); "
-                 "W50 复核回弹(若回 $549 记 +22.3%)",
-    "bambu-a2l": "本周未复核(预算 20/20 用尽); 官店促销窗口(10-27~12-1)与其余机型一致, 无变动信号, 维持基线 $439, W50 一并复核",
-    "bambu-h3c": "官店首页 11-30 复核: H3C Combo $2,499 与基线一致; 注意同页新出现 P3C($1,149) 为 H3C Tool Changer 路线的下放款, 已另行收录",
+    "bambu-h2d": "W50 促销回弹复核(承接 W49): 泰国授权经销商 End Year Sale 明示延续至 12-25(H2D -11%), "
+                 "促销并未按 W49 预期在 12-1 结束; zh 官方 compare 页 $1,549 / series 页 From $1,729 两页打架且均非基线 $1,599 口径, "
+                 "官店商品页价 JS 动态加载不可读 → 按纪律不改数, 维持基线 $1,599, 回弹复核推迟至促销真正结束后",
+    "bambu-h2s": "W50 促销回弹复核: 经销商 End Year Sale 延续至 12-25(-12%), 促销未结束; zh 官方页 $1,099 与基线 $1,249(促销价)口径不同、"
+                 "无 ≥5% 确定性回弹证据 → 维持基线 $1,249, 待促销结束后复核",
+    "bambu-h2c": "W50 促销回弹复核: 经销商 End Year Sale 延续至 12-25(-12%); zh 官方 compare/series 两页均 $2,199 与 W49 预告回弹目标一致, "
+                 "但官网口径与基线 $1,899(促销价)不一致且商品页价不可读 → 按纪律不改数, 维持 $1,899, 促销结束后再定",
+    "bambu-x2d": "W50 复核: 促销延续信号明确(经销商 End Year Sale 至 12-25), 未见确定性回弹证据; 维持基线 From $589, 推迟复核",
+    "bambu-p2s": "W50 复核: 促销延续(经销商 End Year Sale 至 12-25), 维持基线 From $449; "
+                 "评论端连续四周 +2(12-07 评分数 39), 低基数稳步累积",
+    "bambu-a2l": "W50 复核: 官店价本周不可读, 促销窗口与其余机型一致(经销商 End Year Sale 至 12-25), 无变动信号, 维持基线 $439",
+    "bambu-a1": "W49 记 Combo $399→$359(-10%, 黑五促销); W50 复核促销延续至 12-25, 维持 $359, 本周相对 W49 无新变动 → price_change_pct 归零; "
+                "评论端 +15 仍处高位, 降价拉动延续",
+    "bambu-h3c": "W50 情报: H3C 印度 12-02 官宣 ₹3,69,999、预计 12 月中旬开售; 全球 11-24 发布、马来 12 月初开售 RM12,999。 "
+                 "美国站基线 $2,499 无变动信号, 维持; 新品销量仍 pending/E",
+    "bambu-p3c": "W50 情报补充(上周收录机型): nozzle4.com 机型库记 P3C 上市日 2026-12-01、$1,149 起、状态 Shipping(聚合站单源, 证据强度 C); "
+                 "与 W49 观察到的 11-30 官店已挂售相差 1 日, 以官店在售状态为准, 发布日期线索仅作备注; 价格/销量维持",
 }
 
 def append_note(dev, line):
